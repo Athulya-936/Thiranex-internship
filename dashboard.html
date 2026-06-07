@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sales & Revenue Dashboard — Thiranex Task 1</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        *{box-sizing:border-box;margin:0;padding:0;}
+        :root{
+          --bg:#070B14;--s1:#0E1525;--s2:#131d30;--s3:#1a2540;
+          --b1:#ffffff0f;--b2:#ffffff1a;--b3:#ffffff28;
+          --g1:#00E5C3;--g2:#FF6B6B;--g3:#FFD166;--g4:#A78BFA;--g5:#60A5FA;--g6:#34D399;--g7:#F97316;--g8:#E879F9;
+          --tx:#EEF2FF;--t2:#94A3B8;--t3:#475569;
+          --fh:'Inter',sans-serif;--fm:'JetBrains Mono',monospace;
+          --r:10px;--r2:14px;
+        }
+        body{background:var(--bg);color:var(--tx);font-family:var(--fh);min-height:100vh;font-size:14px;}
+        .page{max-width:1280px;margin:0 auto;padding:24px 20px;}
+
+        /* ─── HEADER ─── */
+        .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;gap:12px;flex-wrap:wrap;}
+        .header-left{display:flex;align-items:center;gap:14px;}
+        .logo{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,var(--g1),#0099AA);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;}
+        .header h1{font-size:20px;font-weight:800;color:var(--tx);letter-spacing:-.3px;}
+        .header p{font-size:11px;color:var(--t2);margin-top:2px;font-family:var(--fm);}
+        .hbadge{display:flex;align-items:center;gap:6px;background:var(--s2);border:1px solid var(--b1);border-radius:20px;padding:6px 14px;font-size:11px;color:var(--g1);font-family:var(--fm);}
+        .hdot{width:6px;height:6px;border-radius:50%;background:var(--g1);animation:pulse 1.8s infinite;}
+        @keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.3;transform:scale(.8);}}
+
+        /* ─── UPLOAD ─── */
+        #uploadSection{margin-bottom:0;}
+        .drop-outer{border:1.5px dashed var(--b2);border-radius:var(--r2);padding:50px 24px;text-align:center;cursor:pointer;transition:all .2s;background:var(--s1);}
+        .drop-outer:hover,.drop-outer.over{border-color:var(--g1);background:rgba(0,229,195,.04);}
+        .drop-icon{font-size:42px;margin-bottom:12px;}
+        .drop-outer h2{font-size:20px;font-weight:700;color:var(--tx);margin-bottom:6px;}
+        .drop-outer p{font-size:13px;color:var(--t2);margin-bottom:20px;}
+        .fmt-pills{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:24px;}
+        .pill{background:var(--s3);border:1px solid var(--b2);border-radius:6px;padding:4px 14px;font-size:11px;color:var(--t2);font-family:var(--fm);}
+        .btn-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}
+        .btn-p{background:var(--g1);color:#070B14;border:none;border-radius:8px;padding:11px 28px;font-family:var(--fh);font-size:13px;font-weight:600;cursor:pointer;transition:opacity .15s;}
+        .btn-p:hover{opacity:.85;}
+        .btn-s{background:transparent;color:var(--t2);border:1px solid var(--b2);border-radius:8px;padding:11px 22px;font-family:var(--fh);font-size:13px;cursor:pointer;transition:all .15s;}
+        .btn-s:hover{border-color:var(--g1);color:var(--g1);}
+        #fi{display:none;}
+
+        /* ─── DETECTING ─── */
+        .detecting{display:none;text-align:center;padding:28px;color:var(--t2);font-size:13px;}
+        .detecting .spin{font-size:28px;animation:spin 1s linear infinite;display:inline-block;margin-bottom:10px;}
+        @keyframes spin{to{transform:rotate(360deg);}}
+
+        /* ─── DASHBOARD ─── */
+        #dash{display:none;}
+
+        /* topbar */
+        .topbar{display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap;}
+        .fchip{display:flex;align-items:center;gap:8px;background:var(--s1);border:1px solid var(--b1);border-radius:8px;padding:8px 14px;font-size:12px;}
+        .fchip .fn{color:var(--g1);font-weight:600;font-family:var(--fm);}
+        .fchip .fm{color:var(--t2);margin-left:4px;font-family:var(--fm);}
+        .newbtn{margin-left:auto;background:none;border:1px solid var(--b2);border-radius:6px;color:var(--t2);font-family:var(--fm);font-size:11px;padding:5px 12px;cursor:pointer;}
+        .newbtn:hover{border-color:var(--g2);color:var(--g2);}
+
+        /* column map display */
+        .colmap-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;padding:10px 14px;background:var(--s1);border:1px solid var(--b1);border-radius:var(--r);}
+        .colmap-bar .cm-label{font-size:10px;color:var(--t3);font-family:var(--fm);margin-right:2px;}
+        .cm-tag{display:inline-flex;align-items:center;gap:4px;background:var(--s2);border:1px solid var(--b2);border-radius:5px;padding:3px 10px;font-size:11px;font-family:var(--fm);}
+        .cm-role{color:var(--t2);}
+        .cm-col{color:var(--g1);}
+
+        /* insight */
+        .insight{background:var(--s2);border-left:3px solid var(--g1);border-radius:0 var(--r) var(--r) 0;padding:12px 16px;font-size:13px;color:var(--t2);line-height:1.65;margin-bottom:16px;}
+        .insight strong{color:var(--g1);font-weight:600;}
+        .insight .ihi{color:var(--tx);}
+
+        /* filters */
+        .filter-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;align-items:center;}
+        .filter-row .flbl{font-size:11px;color:var(--t3);font-family:var(--fm);letter-spacing:.04em;}
+        .fsel{background:var(--s1);border:1px solid var(--b1);border-radius:7px;color:var(--t2);font-family:var(--fm);font-size:11px;padding:7px 12px;outline:none;cursor:pointer;transition:all .15s;}
+        .fsel:hover,.fsel:focus{border-color:var(--g1);color:var(--g1);}
+        .fdiv{width:1px;height:22px;background:var(--b1);}
+
+        /* KPIs */
+        .kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:16px;}
+        .kpi{background:var(--s1);border:1px solid var(--b1);border-radius:var(--r2);padding:16px;position:relative;overflow:hidden;transition:border-color .2s;}
+        .kpi:hover{border-color:var(--b3);}
+        .kpi-top{width:100%;height:2px;border-radius:2px;margin-bottom:14px;}
+        .kpi-lbl{font-size:10px;color:var(--t2);letter-spacing:.07em;text-transform:uppercase;margin-bottom:7px;font-family:var(--fm);}
+        .kpi-val{font-size:24px;font-weight:800;color:var(--tx);line-height:1;letter-spacing:-.5px;}
+        .kpi-sub{font-size:11px;color:var(--t3);margin-top:6px;font-family:var(--fm);}
+
+        /* chart grid */
+        .cg2{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:12px;}
+        .cg2b{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
+        .card{background:var(--s1);border:1px solid var(--b1);border-radius:var(--r2);padding:18px;}
+        .card-title{font-size:13px;font-weight:600;color:var(--tx);margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;}
+        .card-title .sub{font-size:10px;color:var(--t2);font-family:var(--fm);font-weight:400;}
+        canvas{max-height:210px;width:100%!important;}
+
+        /* table */
+        .tscroll{overflow-x:auto;}
+        .tbl{width:100%;border-collapse:collapse;font-size:12px;}
+        .tbl th{color:var(--t2);text-align:left;padding:8px 12px;border-bottom:1px solid var(--b1);font-weight:500;font-size:11px;letter-spacing:.04em;font-family:var(--fm);white-space:nowrap;}
+        .tbl td{padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.03);color:var(--tx);white-space:nowrap;}
+        .tbl tr:last-child td{border-bottom:none;}
+        .tbl tr:hover td{background:rgba(255,255,255,.02);}
+        .rk{width:22px;height:22px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;}
+        .bbar{background:#ffffff08;border-radius:3px;height:5px;margin-top:4px;min-width:50px;}
+        .bfill{height:5px;border-radius:3px;}
+
+        .nodata{padding:32px;text-align:center;color:var(--t2);font-size:12px;font-family:var(--fm);}
+        @media(max-width:768px){.cg2,.cg2b{grid-template-columns:1fr;}}
+    </style>
+</head>
+<body>
+<div class="page">
+
+    <!-- HEADER -->
+    <div class="header">
+        <div class="header-left">
+            <div class="logo">📊</div>
+            <div>
+                <h1>Sales &amp; Revenue Dashboard</h1>
+                <p>THIRANEX INTERNSHIP · TASK 1 · DATA ANALYTICS</p>
+            </div>
+        </div>
+        <div class="hbadge"><div class="hdot"></div>Auto-Detect Import</div>
+    </div>
+
+    <!-- UPLOAD -->
+    <div id="uploadSection">
+        <div class="drop-outer" id="dropZone"
+             onclick="document.getElementById('fi').click()"
+             ondragover="event.preventDefault();this.classList.add('over')"
+             ondragleave="this.classList.remove('over')"
+             ondrop="onDrop(event)">
+            <div class="drop-icon">📂</div>
+            <h2>Drop your sales file here</h2>
+            <p>Columns are detected &amp; mapped automatically — no setup needed</p>
+            <div class="fmt-pills">
+                <span class="pill">CSV</span>
+                <span class="pill">Excel .xlsx</span>
+                <span class="pill">Excel .xls</span>
+                <span class="pill">Any column names</span>
+                <span class="pill">Any dataset size</span>
+            </div>
+            <div class="btn-row">
+                <button class="btn-p" onclick="event.stopPropagation();document.getElementById('fi').click()">📁 Choose File</button>
+                <button class="btn-s" onclick="event.stopPropagation();loadDemo()">✨ Use Demo Data</button>
+            </div>
+            <input type="file" id="fi" accept=".csv,.xlsx,.xls" onchange="onFile(this.files[0])">
+        </div>
+        <div class="detecting" id="detecting">
+            <div class="spin">⚙️</div>
+            <div id="detectMsg">Reading file and detecting columns…</div>
+        </div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="dash">
+        <div class="topbar">
+            <div class="fchip">
+                <span>📄</span>
+                <span class="fn" id="fname"></span>
+                <span class="fm" id="fmeta"></span>
+            </div>
+            <button class="newbtn" onclick="resetAll()">✕ New File</button>
+        </div>
+        <div class="colmap-bar" id="colmapBar"></div>
+        <div class="insight" id="insight"></div>
+        <div class="filter-row" id="filterRow"></div>
+        <div class="kpi-row" id="kpiRow"></div>
+        <div class="cg2">
+            <div class="card"><div class="card-title" id="tTitle">Trend <span class="sub" id="tSub"></span></div><canvas id="cTrend"></canvas></div>
+            <div class="card"><div class="card-title" id="dTitle">Distribution <span class="sub">by value</span></div><canvas id="cDonut"></canvas></div>
+        </div>
+        <div class="cg2b">
+            <div class="card"><div class="card-title" id="bTitle">By group <span class="sub">total value</span></div><canvas id="cBar"></canvas></div>
+            <div class="card"><div class="card-title" id="sTitle">Correlation <span class="sub" id="sSub"></span></div><canvas id="cScatter"></canvas></div>
+        </div>
+        <div class="card" style="margin-bottom:12px;">
+            <div class="card-title" id="topTitle">Top items <span class="sub">ranked by value</span></div>
+            <div class="tscroll"><table class="tbl"><thead id="topHead"></thead><tbody id="topBody"></tbody></table></div>
+        </div>
+        <div class="card" style="margin-bottom:24px;">
+            <div class="card-title">Raw Data Preview <span class="sub" id="rawSub"></span></div>
+            <div class="tscroll"><table class="tbl"><thead id="rawHead"></thead><tbody id="rawBody"></tbody></table></div>
+        </div>
+    </div>
+
+</div>
+<script>
+    // ════════════════════════════════════════════════════════
+    //  STATE
+    // ════════════════════════════════════════════════════════
+    let DATA=[], HEADS=[], CM={}, FILT={}, CHARTS={};
+    const PAL=['#00E5C3','#FF6B6B','#FFD166','#A78BFA','#60A5FA','#34D399','#F97316','#E879F9','#38BDF8','#FB923C'];
+
+    // ════════════════════════════════════════════════════════
+    //  FILE HANDLERS
+    // ════════════════════════════════════════════════════════
+    function onDrop(e){e.preventDefault();document.getElementById('dropZone').classList.remove('over');const f=e.dataTransfer.files[0];if(f)onFile(f);}
+
+    function onFile(file){
+      if(!file)return;
+      setDetecting(true,'Reading file…');
+      const ext=file.name.split('.').pop().toLowerCase();
+      if(ext==='csv'){
+        Papa.parse(file,{header:true,skipEmptyLines:true,dynamicTyping:true,complete:r=>{
+          setDetecting(true,'Auto-detecting columns…');
+          setTimeout(()=>ingest(r.data,file.name),50);
+        }});
+      } else if(['xlsx','xls'].includes(ext)){
+        const rd=new FileReader();
+        rd.onload=e=>{
+          setDetecting(true,'Parsing Excel…');
+          setTimeout(()=>{
+            const wb=XLSX.read(e.target.result,{type:'binary'});
+            const ws=wb.Sheets[wb.SheetNames[0]];
+            const data=XLSX.utils.sheet_to_json(ws,{defval:''});
+            setDetecting(true,'Auto-detecting columns…');
+            setTimeout(()=>ingest(data,file.name),50);
+          },50);
+        };
+        rd.readAsBinaryString(file);
+      } else {alert('Please upload CSV or Excel (.xlsx / .xls)');}
+    }
+
+    function setDetecting(show,msg){
+      document.getElementById('detecting').style.display=show?'block':'none';
+      if(msg)document.getElementById('detectMsg').textContent=msg;
+      document.getElementById('dropZone').style.display=show?'none':'block';
+    }
+
+    // ════════════════════════════════════════════════════════
+    //  INGEST + AUTO-DETECT
+    // ════════════════════════════════════════════════════════
+    function ingest(rows,fname){
+      DATA=rows.filter(r=>Object.values(r).some(v=>v!==''&&v!==null&&v!==undefined));
+      HEADS=Object.keys(DATA[0]||{});
+      document.getElementById('fname').textContent=fname;
+      document.getElementById('fmeta').textContent=DATA.length.toLocaleString()+' rows · '+HEADS.length+' columns';
+      CM=autoMap(HEADS,DATA);
+      FILT={};
+      setDetecting(false);
+      document.getElementById('uploadSection').style.display='none';
+      document.getElementById('dash').style.display='block';
+      renderColMapBar();
+      buildAll();
+    }
+
+    // ─── THE SMART AUTO-MAPPER ───────────────────────────────
+    // Scores every column for every role. Picks the best match.
+    function autoMap(heads,rows){
+      const sample=rows.slice(0,100);
+
+      // Score patterns per role
+      const rules={
+        revenue:{
+          names:/revenue|sales|amount|total|price|income|value|gmv|net|gross|turnover|earning|profit|receipts|proceeds|billing|sale_amount|order_value|transaction/i,
+          type:'numeric', priority:1
+        },
+        quantity:{
+          names:/quantity|qty|units|count|sold|volume|pieces|items|orders|transactions|no_of|num_of|number_of/i,
+          type:'numeric', priority:2
+        },
+        profit:{
+          names:/profit|margin|gain|earning|net_income|gross_profit/i,
+          type:'numeric', priority:3
+        },
+        date:{
+          names:/date|month|year|period|time|quarter|week|day|hour|timestamp|created|order_date|ship_date/i,
+          type:'date', priority:1
+        },
+        product:{
+          names:/product|item|sku|name|good|desc|title|service|model|commodity|merchandise|article/i,
+          type:'text', priority:1
+        },
+        category:{
+          names:/category|cat|type|segment|dept|division|group|class|genre|kind|sector|industry|sub_?cat/i,
+          type:'categorical', priority:1
+        },
+        region:{
+          names:/region|area|zone|location|city|state|country|territory|branch|store|market|geography|province|district/i,
+          type:'categorical', priority:2
+        },
+        customer:{
+          names:/customer|client|buyer|consumer|user|account|member|shopper|purchaser/i,
+          type:'text', priority:2
+        },
+      };
+
+      // Detect type of each column from data
+      const colTypes={};
+      heads.forEach(h=>{
+        const vals=sample.map(r=>r[h]).filter(v=>v!==''&&v!=null);
+        const nums=vals.filter(v=>!isNaN(parseFloat(v))&&isFinite(String(v).replace(/[,₹$€£%\s]/g,'')));
+        const uniqV=[...new Set(vals)];
+        const isDate=vals.some(v=>/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|q1|q2|q3|q4|\d{4}[-\/]\d{1,2}|\d{1,2}[-\/]\d{1,2}[-\/]\d{2,4})/i.test(String(v)));
+        const numRatio=nums.length/Math.max(vals.length,1);
+        if(numRatio>0.7) colTypes[h]='numeric';
+        else if(isDate||/date|month|year|period|quarter|week/i.test(h)) colTypes[h]='date';
+        else if(uniqV.length<=30&&vals.length>30) colTypes[h]='categorical';
+        else colTypes[h]='text';
+      });
+
+      // Score each head for each role
+      const scores={};
+      heads.forEach(h=>{
+        scores[h]={};
+        Object.entries(rules).forEach(([role,rule])=>{
+          let s=0;
+          if(rule.names.test(h)) s+=10;           // name match = strong signal
+          if(colTypes[h]===rule.type) s+=5;        // type match
+          if(rule.type==='numeric'&&colTypes[h]==='numeric') s+=2;
+          scores[h][role]=s;
+        });
+      });
+
+      // Greedy assignment: best score first, no column reuse
+      const used=new Set();
+      const map={revenue:'',quantity:'',profit:'',date:'',product:'',category:'',region:'',customer:''};
+      const roleOrder=['revenue','date','category','region','product','quantity','profit','customer'];
+
+      roleOrder.forEach(role=>{
+        const ranked=heads
+          .filter(h=>!used.has(h)&&scores[h][role]>0)
+          .sort((a,b)=>scores[b][role]-scores[a][role]);
+        if(ranked.length>0){map[role]=ranked[0];used.add(ranked[0]);}
+      });
+
+      // Fallback: if revenue not found, pick highest-sum numeric
+      if(!map.revenue){
+        const nums=heads.filter(h=>colTypes[h]==='numeric'&&!used.has(h));
+        if(nums.length){
+          const sums=nums.map(h=>({h,s:sample.reduce((a,r)=>a+toN(r[h]),0)}));
+          sums.sort((a,b)=>b.s-a.s);
+          map.revenue=sums[0].h; used.add(sums[0].h);
+        }
+      }
+      // Fallback: if quantity not found, pick next numeric
+      if(!map.quantity){
+        const nums=heads.filter(h=>colTypes[h]==='numeric'&&!used.has(h));
+        if(nums.length){map.quantity=nums[0];used.add(nums[0]);}
+      }
+      // Fallback: category from categorical
+      if(!map.category){
+        const cats=heads.filter(h=>colTypes[h]==='categorical'&&!used.has(h));
+        if(cats.length){map.category=cats[0];used.add(cats[0]);}
+      }
+      // Fallback: region from next categorical
+      if(!map.region){
+        const cats=heads.filter(h=>colTypes[h]==='categorical'&&!used.has(h));
+        if(cats.length){map.region=cats[0];used.add(cats[0]);}
+      }
+      // Fallback: date
+      if(!map.date){
+        const d=heads.find(h=>colTypes[h]==='date'&&!used.has(h));
+        if(d){map.date=d;used.add(d);}
+      }
+      // Fallback: product from text
+      if(!map.product){
+        const t=heads.filter(h=>colTypes[h]==='text'&&!used.has(h));
+        if(t.length){map.product=t[0];used.add(t[0]);}
+      }
+
+      map._colTypes=colTypes;
+      return map;
+    }
+
+    // ════════════════════════════════════════════════════════
+    //  COLUMN MAP DISPLAY BAR
+    // ════════════════════════════════════════════════════════
+    function renderColMapBar(){
+      const roles=['revenue','quantity','date','category','region','product'];
+      const labels={revenue:'Revenue',quantity:'Quantity',date:'Period',category:'Category',region:'Region',product:'Product'};
+      const bar=document.getElementById('colmapBar');
+      let html='<span class="cm-label">AUTO-MAPPED:</span>';
+      roles.forEach(r=>{
+        if(CM[r]) html+=`<span class="cm-tag"><span class="cm-role">${labels[r]} →</span><span class="cm-col">${CM[r]}</span></span>`;
+      });
+      bar.innerHTML=html;
+    }
+
+    // ════════════════════════════════════════════════════════
+    //  HELPERS
+    // ════════════════════════════════════════════════════════
+    function gv(row,role){return CM[role]?row[CM[role]]??'':'';}
+    function toN(v){const n=parseFloat(String(v).replace(/[,₹$€£%\s]/g,''));return isNaN(n)?0:n;}
+    function fmt(n){
+      n=+n;
+      if(Math.abs(n)>=10000000) return (n/10000000).toFixed(2)+'Cr';
+      if(Math.abs(n)>=100000)   return (n/100000).toFixed(2)+'L';
+      if(Math.abs(n)>=1000)     return (n/1000).toFixed(1)+'K';
+      return Math.round(n).toLocaleString();
+    }
+    function fmtFull(n){return '₹'+fmt(n);}
+    function fmtQ(n){n=Math.round(+n);if(n>=1e6)return (n/1e6).toFixed(1)+'M';if(n>=1000)return (n/1000).toFixed(1)+'K';return n.toLocaleString();}
+    function uniq(arr){return [...new Set(arr.filter(v=>v!==''&&v!=null&&v!==undefined))].sort();}
+    function sumBy(rows,role){return rows.reduce((s,r)=>s+toN(gv(r,role)),0);}
+    function grpSum(rows,keyFn,valFn){const m={};rows.forEach(r=>{const k=String(keyFn(r)||'Unknown');m[k]=(m[k]||0)+valFn(r);});return m;}
+    function killChart(id){if(CHARTS[id]){try{CHARTS[id].destroy();}catch(e){}delete CHARTS[id];}}
+
+    function filtered(){
+      return DATA.filter(r=>{
+        for(const [role,val] of Object.entries(FILT)){
+          if(val!=='all'){
+            const rv=String(gv(r,role));
+            if(rv!==val)return false;
+          }
+        }
+        return true;
+      });
+    }
+
+    const COPTS={
+      responsive:true,maintainAspectRatio:true,
+      plugins:{legend:{display:false},tooltip:{backgroundColor:'#0E1525',titleColor:'#EEF2FF',bodyColor:'#94A3B8',borderColor:'#ffffff1a',borderWidth:1,padding:10,cornerRadius:8}},
+      scales:{
+        x:{grid:{color:'#ffffff08'},ticks:{color:'#475569',font:{size:10}}},
+        y:{grid:{color:'#ffffff08'},ticks:{color:'#475569',font:{size:10}}}
+      }
+    };
+
+    // ════════════════════════════════════════════════════════
+    //  BUILD ALL
+    // ════════════════════════════════════════════════════════
+    function buildAll(){
+      buildFilters();
+      buildKPIs();
+      buildTrend();
+      buildDonut();
+      buildBar();
+      buildScatter();
+      buildTopTable();
+      buildRawTable();
+      buildInsight();
+    }
+
+    // ════════════════════════════════════════════════════════
+    //  FILTERS — only for cols that exist in data
+    // ════════════════════════════════════════════════════════
+    function buildFilters(){
+      const filterRoles=[
+        {role:'category',label:CM.category||'Category'},
+        {role:'region',  label:CM.region||'Region'},
+        {role:'date',    label:CM.date||'Period'},
+      ];
+      let html='';
+      filterRoles.forEach(({role,label})=>{
+        if(!CM[role])return;
+        const vals=uniq(DATA.map(r=>String(gv(r,role))));
+        if(vals.length<2||vals.length>200)return;
+        if(!(role in FILT))FILT[role]='all';
+        html+=`<span class="flbl">${label}</span>
+        <select class="fsel" onchange="FILT['${role}']=this.value;buildAll()">
+          <option value="all">All</option>
+          ${vals.map(v=>`<option value="${v}"${FILT[role]===v?' selected':''}>${v}</option>`).join('')}
+        </select><div class="fdiv"></div>`;
+      });
+      if(html.endsWith('<div class="fdiv"></div>')) html=html.slice(0,-'<div class="fdiv"></div>'.length);
+      document.getElementById('filterRow').innerHTML=html||'<span style="font-size:11px;color:var(--t3);font-family:var(--fm)">No categorical filters available in this dataset</span>';
+    }
+
+    // ════════════════════════════════════════════════════════
+    //  KPIs
+    // ════════════════════════════════════════════════════════
+    function buildKPIs(){
+      const rows=filtered();
+      const cards=[];
+
+      // 1. Total Revenue / main numeric
+      const revCol=CM.revenue;
+      if(revCol){
+        const t=sumBy(rows,'revenue');
+        cards.push({color:PAL[0],label:revCol,val:'₹'+fmt(t),sub:rows.length.toLocaleString()+' records'});
+      } else {
+        // pick any numeric col
+        const nc=HEADS.find(h=>CM._colTypes[h]==='numeric');
+        if(nc){const t=rows.reduce((s,r)=>s+toN(r[nc]),0);cards.push({color:PAL[0],label:nc,val:fmt(t),sub:rows.length.toLocaleString()+' records'});}
+      }
+
+      // 2. Total Quantity
+      if(CM.quantity){
+        cards.push({color:PAL[1],label:CM.quantity,val:fmtQ(sumBy(rows,'quantity')),sub:'total units'});
+      }
+
+      // 3. Avg per record / Avg order value
+      if(CM.revenue&&rows.length){
+        const avg=sumBy(rows,'revenue')/rows.length;
+        cards.push({color:PAL[2],label:'Avg '+CM.revenue,val:'₹'+fmt(avg),sub:'per record'});
+      }
+
+      // 4. Category or Region count
+      const dimCol=CM.category||CM.region;
+      if(dimCol){
+        const u=uniq(rows.map(r=>String(r[dimCol]||'')));
+        cards.push({color:PAL[3],label:'Unique '+dimCol,val:u.length,sub:'distinct values'});
+      }
+
+      // 5. Top product / category revenue
+      const nameCol=CM.product||CM.category;
+      if(nameCol&&CM.revenue){
+        const by=grpSum(rows,r=>r[nameCol],r=>toN(gv(r,'revenue')));
+        const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];
+        if(top)cards.push({color:PAL[4],label:'Top '+nameCol,val:String(top[0]).slice(0,16),sub:'₹'+fmt(top[1])});
+      }
+
+      document.getElementById('kpiRow').innerHTML=cards.slice(0,5).map(c=>`
+        <div class="kpi">
+          <div class="kpi-top" style="background:${c.color}"></div>
+          <div class="kpi-lbl">${c.label}</div>
+          <div class="kpi-val">${c.val}</div>
+          <div class="kpi-sub">${c.sub}</div>
+        </div>`).join('');
+    }
+
+    // ════════════════════════════════════════════════════════
+    //  TREND (line)
+    // ════════════════════════════════════════════════════════
+    function buildTrend(){
+      killChart('trend');
+      const rows=filtered();
+      const xCol=CM.date;
+      const yCol=CM.revenue||HEADS.find(h=>CM._colTypes[h]==='numeric');
+      if(!xCol||!yCol){
+        document.getElementById('cTrend').closest('.card').innerHTML=`<div class="card-title">Trend</div><div class="nodata">Need a date/period column and a numeric column.</div>`;return;
+      }
+      document.getElementById('tTitle').innerHTML=`${yCol} over time <span class="sub" id="tSub">${[...new Set(rows.map(r=>gv(r,'date')))].length} periods</span>`;
+      const by=grpSum(rows,r=>String(gv(r,'date')),r=>toN(r[yCol]));
+      const labels=Object.keys(by),data=labels.map(l=>Math.round(by[l]*100)/100);
+      CHARTS.trend=new Chart(document.getElementById('cTrend'),{
+        type:'line',
+        data:{labels,datasets:[{label:yCol,data,borderColor:PAL[0],backgroundColor:'rgba(0,229,195,.07)',borderWidth:2.5,pointRadius:3,pointBackgroundColor:PAL[0],pointBorderColor:'transparent',tension:0.4,fill:true}]},
+        options:{...COPTS,scales:{x:{grid:{color:'#ffffff08'},ticks:{color:'#475569',font:{size:10},maxTicksLimit:14}},y:{grid:{color:'#ffffff08'},ticks:{color:'#475569',font:{size:10},callback:v=>fmt(v)}}}}
+      });
+    }
+
+    // ════════════════════════════════════════════════════════
+    //  DONUT (category or best categorical)
+    // ════════════════════════════════════════════════════════
+    function buildDonut(){
+      killChart('donut');
+      const rows=filtered();
+      const catCol=CM.category||HEADS.find(h=>CM._colTypes[h]==='categorical');
+      const valCol=CM.revenue||HEADS.find(h=>CM._colTypes[h]==='numeric');
+      if(!catCol){
+        document.getElementById('cDonut').closest('.card').innerHTML=`<div class="card-title">Distribution</div><div class="nodata">No categorical column found.</div>`;return;
+      }
+      document.getElementById('dTitle').innerHTML=`${catCol} <span class="sub">${valCol?'by '+valCol:'count'}</span>`;
+      const by=valCol
+        ? grpSum(rows,r=>String(r[catCol]),r=>toN(r[valCol]))
+        : Object.fromEntries(uniq(rows.map(r=>String(r[catCol]))).map(k=>[k,rows.filter(r=>String(r[catCol])===k).length]));
+      const sorted=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,10);
+      const labels=sorted.map(e=>e[0]),data=sorted.map(e=>Math.round(e[1]*100)/100);
+      CHARTS.donut=new Chart(document.getElementById('cDonut'),{
+        type:'doughnut',
+        data:{labels,datasets:[{data,backgroundColor:PAL.slice(0,labels.length),borderWidth:0,hoverOffset:6}]},
+        options:{responsive:true,maintainAspectRatio:true,cutout:'66%',plugins:{legend:{position:'bottom',labels:{color:'#94A3B8',font:{size:10},boxWidth:10,padding:8}},tooltip:{backgroundColor:'#0E1525',titleColor:'#EEF2FF',bodyColor:'#94A3B8',borderColor:'#ffffff1a',borderWidth:1,padding:10,cornerRadius:8,callbacks:{label:ctx=>' '+fmt(ctx.parsed)}}}}
+      });
+    }
+
+    // ════════════════════════════════════════════════════════
+    //  BAR (region or category)
+    // ════════════════════════════════════════════════════════
+    function buildBar(){
+      killChart('bar');
+      const rows=filtered();
+      const grpCol=CM.region||CM.category||HEADS.find(h=>CM._colTypes[h]==='categorical');
+      const valCol=CM.revenue||HEADS.find(h=>CM._colTypes[h]==='numeric');
+      if(!grpCol){
+        document.getElementById('cBar').closest('.card').innerHTML=`<div class="card-title">By Group</div><div class="nodata">No grouping column found.</div>`;return;
+      }
+      document.getElementById('bTitle').innerHTML=`${grpCol} <span class="sub">${valCol?'by '+valCol:'count'}</span>`;
+      const by=valCol
+        ? grpSum(rows,r=>String(r[grpCol]),r=>toN(r[valCol]))
+        : Object.fromEntries(uniq(rows.map(r=>String(r[grpCol]))).map(k=>[k,rows.filter(r=>String(r[grpCol])===k).length]));
+      const sorted=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,14);
+      CHARTS.bar=new Chart(document.getElementById('cBar'),{
+        type:'bar',
+        data:{labels:sorted.map(e=>e[0]),datasets:[{label:grpCol,data:sorted.map(e=>Math.round(e[1]*100)/100),backgroundColor:PAL.slice(0,sorted.length),borderRadius:5,borderWidth:0}]},
+        options:{...COPTS,scales:{x:{grid:{display:false},ticks:{color:'#475569',font:{size:10},maxRotation:35}},y:{grid:{color:'#ffffff08'},ticks:{color:'#475569',font:{size:10},callback:v=>fmt(v)}}}}
+      });
+    }
+
+    // ════════════════════════════════════════════════════════
+    //  SCATTER (two best numerics)
+    // ════════════════════════════════════════════════════════
+    function buildScatter(){
+      killChart('scatter');
+      const rows=filtered();
+      const numCols=HEADS.filter(h=>CM._colTypes[h]==='numeric');
+      if(numCols.length<2){
+        document.getElementById('cScatter').closest('.card').innerHTML=`<div class="card-title">Correlation</div><div class="nodata">Need at least 2 numeric columns for scatter plot.</div>`;return;
+      }
+      const xCol=CM.quantity||numCols.find(h=>h!==CM.revenue)||numCols[1];
+      const yCol=CM.revenue||numCols[0];
+      document.getElementById('sTitle').innerHTML=`Correlation <span class="sub" id="sSub">${xCol} vs ${yCol}</span>`;
+
+      // Aggregate to limit dot count
+      const grp=CM.date||CM.product||CM.category;
+      let pts;
+      if(grp){
+        const m={};
+        rows.forEach(r=>{
+          const k=String(r[grp]||'?');
+          if(!m[k])m[k]={x:0,y:0};
+          m[k].x+=toN(r[xCol]);m[k].y+=toN(r[yCol]);
+        });
+        pts=Object.values(m).map(v=>({x:Math.round(v.x*100)/100,y:Math.round(v.y*100)/100}));
+      } else {
+        pts=rows.slice(0,300).map(r=>({x:Math.round(toN(r[xCol])*100)/100,y:Math.round(toN(r[yCol])*100)/100}));
+      }
+      CHARTS.scatter=new Chart(document.getElementById('cScatter'),{
+        type:'scatter',
+        data:{datasets:[{label:xCol+' vs '+yCol,data:pts,backgroundColor:'rgba(167,139,250,.6)',borderColor:PAL[3],borderWidth:1,pointRadius:4,pointHoverRadius:6}]},
+        options:{...COPTS,
+          scales:{
+            x:{grid:{color:'#ffffff08'},ticks:{color:'#475569',font:{size:10}},title:{display:true,text:xCol,color:'#475569',font:{size:10}}},
+            y:{grid:{color:'#ffffff08'},ticks:{color:'#475569',font:{size:10},callback:v=>fmt(v)},title:{display:true,text:yCol,color:'#475569',font:{size:10}}}
+          }
+        }
+      });
+    }
+
+    // ════════════════════════════════════════════════════════
+    //  TOP ITEMS TABLE
+    // ════════════════════════════════════════════════════════
+    function buildTopTable(){
+      const rows=filtered();
+      const nameCol=CM.product||CM.category||CM.region||HEADS.find(h=>CM._colTypes[h]==='text'||CM._colTypes[h]==='categorical');
+      const valCol=CM.revenue||HEADS.find(h=>CM._colTypes[h]==='numeric');
+      const qtyCol=CM.quantity&&CM.quantity!==valCol?CM.quantity:null;
+      const catCol=CM.category&&CM.category!==nameCol?CM.category:null;
+      if(!nameCol){document.getElementById('topBody').innerHTML=`<tr><td colspan="6" class="nodata">No item column found.</td></tr>`;return;}
+      document.getElementById('topTitle').innerHTML=`Top ${nameCol} <span class="sub">${valCol?'by '+valCol:'by count'}</span>`;
+      const by={};
+      rows.forEach(r=>{
+        const k=String(r[nameCol]||'Unknown');
+        if(!by[k])by[k]={cat:'',rev:0,qty:0,cnt:0};
+        if(catCol) by[k].cat=String(r[catCol]||'');
+        if(valCol) by[k].rev+=toN(r[valCol]);
+        if(qtyCol) by[k].qty+=toN(r[qtyCol]);
+        by[k].cnt++;
+      });
+      const sorted=Object.entries(by).sort((a,b)=>b[1].rev-a[1].rev||b[1].cnt-a[1].cnt).slice(0,10);
+      const maxV=sorted[0]?.[1]?.rev||sorted[0]?.[1]?.cnt||1;
+      const rkBg=i=>['rgba(0,229,195,.15)','rgba(255,107,107,.15)','rgba(255,209,102,.15)','rgba(167,139,250,.15)','rgba(96,165,250,.15)'][Math.min(i,4)];
+      let hcols=[nameCol];
+      if(catCol)hcols.push(catCol);
+      if(valCol)hcols.push(valCol);
+      if(qtyCol)hcols.push(qtyCol);
+      if(valCol)hcols.push('Avg Value');
+      hcols.push('Share');
+      document.getElementById('topHead').innerHTML=`<tr><th>#</th>${hcols.map(h=>`<th>${h}</th>`).join('')}</tr>`;
+      document.getElementById('topBody').innerHTML=sorted.map(([name,d],i)=>{
+        const pct=Math.round((d.rev||d.cnt)/maxV*100);
+        let cells=`<td style="font-weight:500">${name}</td>`;
+        if(catCol)cells+=`<td style="color:var(--t2)">${d.cat}</td>`;
+        if(valCol)cells+=`<td style="color:${PAL[Math.min(i,9)]};font-weight:600">₹${fmt(d.rev)}</td>`;
+        if(qtyCol)cells+=`<td>${fmtQ(d.qty)}</td>`;
+        if(valCol)cells+=`<td style="color:var(--t2)">₹${fmt(d.qty>0?d.rev/d.qty:d.rev/d.cnt)}</td>`;
+        cells+=`<td style="min-width:80px"><div style="font-size:10px;color:var(--t2);font-family:var(--fm)">${pct}%</div><div class="bbar"><div class="bfill" style="width:${pct}%;background:${PAL[Math.min(i,9)]}"></div></div></td>`;
+        return `<tr><td><span class="rk" style="background:${rkBg(i)};color:${PAL[Math.min(i,9)]}">${i+1}</span></td>${cells}</tr>`;
+      }).join('');
+    }
+
+    // ════════════════════════════════════════════════════════
+    //  RAW TABLE
+    // ════════════════════════════════════════════════════════
+    function buildRawTable(){
+      const rows=filtered();
+      const cols=HEADS.slice(0,10);
+      document.getElementById('rawSub').textContent=`first 25 of ${rows.length.toLocaleString()} filtered rows`;
+      document.getElementById('rawHead').innerHTML=`<tr>${cols.map(h=>`<th>${h}</th>`).join('')}</tr>`;
+      document.getElementById('rawBody').innerHTML=rows.slice(0,25).map(r=>`<tr>${cols.map(c=>`<td>${r[c]??''}</td>`).join('')}</tr>`).join('');
+    }
+
+    // ════════════════════════════════════════════════════════
+    //  INSIGHT
+    // ════════════════════════════════════════════════════════
+    function buildInsight(){
+      const rows=filtered();
+      let msg=`Loaded <span class="ihi"><strong>${rows.length.toLocaleString()}</strong> records</span> across <span class="ihi"><strong>${HEADS.length} columns</strong></span>. `;
+      if(CM.revenue){const t=sumBy(rows,'revenue');msg+=`Total <strong>${CM.revenue}</strong>: <strong>₹${fmt(t)}</strong>. `;}
+      if(CM.category){const by=grpSum(rows,r=>String(gv(r,'category')),r=>CM.revenue?toN(gv(r,'revenue')):1);const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];if(top)msg+=`Top <strong>${CM.category}</strong>: <strong>${top[0]}</strong>${CM.revenue?' (₹'+fmt(top[1])+')':''}. `;}
+      if(CM.region){const by=grpSum(rows,r=>String(gv(r,'region')),r=>CM.revenue?toN(gv(r,'revenue')):1);const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];if(top)msg+=`Best <strong>${CM.region}</strong>: <strong>${top[0]}</strong>. `;}
+      if(CM.product&&CM.revenue){const by=grpSum(rows,r=>String(gv(r,'product')),r=>toN(gv(r,'revenue')));const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];if(top)msg+=`Top product: <strong>${top[0]}</strong> (₹${fmt(top[1])}).`;}
+      document.getElementById('insight').innerHTML=msg;
+    }
+
+    // ════════════════════════════════════════════════════════
+    //  DEMO DATA
+    // ════════════════════════════════════════════════════════
+    function loadDemo(){
+      setDetecting(true,'Generating demo dataset…');
+      setTimeout(()=>{
+        const cats=['Electronics','Clothing','Home & Garden','Sports','Books'];
+        const prods={Electronics:['Laptop Pro','Smart TV 55"','Earbuds Max','Tablet 10','DSLR Camera'],Clothing:['Winter Jacket','Running Shoes','Formal Shirt','Sports Tee','Denim Jeans'],'Home & Garden':['Garden Tools','Air Purifier','Coffee Maker','LED Lamp','Bedsheet Set'],Sports:['Yoga Mat','Cricket Bat','Football','Cycle Helmet','Dumbbells'],Books:['Data Science 101','Python Basics','Business Analytics','ML Handbook','Excel Mastery']};
+        const regions=['North','South','East','West','Central'];
+        const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        const rows=[];
+        months.forEach((m,mi)=>{
+          const sm=1+0.3*Math.sin((mi-3)*Math.PI/6);
+          cats.forEach(cat=>{prods[cat].forEach(prod=>{regions.forEach(region=>{
+            const bp={Electronics:15000,Clothing:1500,'Home & Garden':3000,Sports:2000,Books:500}[cat];
+            const price=Math.round(bp*(0.7+Math.random()*0.6));
+            const qty=Math.max(1,Math.round((5+Math.random()*35)*sm));
+            rows.push({Month:m,Product:prod,Category:cat,Region:region,Quantity:qty,UnitPrice:price,Revenue:price*qty});
+          });});});
+        });
+        ingest(rows,'demo_sales_data.csv');
+      },100);
+    }
+
+    // ════════════════════════════════════════════════════════
+    //  RESET
+    // ════════════════════════════════════════════════════════
+    function resetAll(){
+      DATA=[];HEADS=[];CM={};FILT={};
+      Object.keys(CHARTS).forEach(k=>{try{CHARTS[k].destroy();}catch(e){}});CHARTS={};
+      document.getElementById('uploadSection').style.display='block';
+      document.getElementById('dropZone').style.display='block';
+      document.getElementById('detecting').style.display='none';
+      document.getElementById('dash').style.display='none';
+      document.getElementById('fi').value='';
+    }
+</script>
+</body>
+</html>
